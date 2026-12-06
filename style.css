@@ -1923,17 +1923,35 @@ html.noscroll, body.noscroll { overflow: hidden; }
 .rl p.rl-ex { margin: 0; font-size: 13px; }
 
 
-/* 99. EUROPA LEAGUE + TROCA DE COMPETIÇÃO ================================= */
-.comp-sw { display: flex; gap: 6px; padding: 4px; margin: 0 0 14px; border-radius: 99px; background: var(--field); border: 1px solid var(--line); width: fit-content; max-width: 100%; }
-.comp-sw button { flex: 1 1 auto; border: 0; background: transparent; color: var(--mute); font: 700 14px Barlow, sans-serif; padding: 8px 16px; border-radius: 99px; white-space: nowrap; transition: background .2s, color .2s; }
-.comp-sw button.on { background: var(--brand); color: var(--brand-ink); box-shadow: 0 5px 14px -6px color-mix(in srgb, var(--brand) 80%, transparent); }
-@media (max-width: 420px) { .comp-sw { width: 100%; } .comp-sw button { padding: 8px 6px; font-size: 13px; } }
-
-
-:root[data-comp="uel"] { --brand: #d9600b; --gold: #d9600b; --ok: #d9600b; --z-lib: #d9600b; --z-pre: #f0a46b; }
+/* 99. TROCA DE COMPETIÇÃO + BANNER (Champions / Europa League) ================ */
+:root { --hl: #a9d0ff; --s1: #3d8bff; --s2: #ffffff; --s3: #12308a; }
+:root[data-comp="uel"] { --hl: #ffd0a6; --s1: #ff8a2b; --s2: #ffffff; --s3: #b8460a;
+  --brand: #d9600b; --gold: #d9600b; --ok: #d9600b; --z-lib: #d9600b; --z-pre: #f0a46b; }
 :root[data-comp="uel"][data-theme="dark"] { --brand: #ff8a2b; --gold: #ff8a2b; --ok: #ff8a2b; --z-lib: #ff8a2b; --z-pre: #ffb878; }
 :root[data-comp="uel"] #intro { background: radial-gradient(75% 65% at 50% 46%, #8a3a06 0%, #2e1403 42%, #100701 82%); }
 :root[data-comp="uel"] .ititle em { color: #ffd0a6; }
-:root[data-comp="uel"] .uhero { background: radial-gradient(110% 90% at 85% 20%, #8a3a06 0, #2e1403 48%, #100701 85%); }
-:root[data-comp="uel"] .uhero h2 em { background-image: linear-gradient(100deg, #ffd0a6 30%, #fff 50%, #ffd0a6 70%); }
-:root[data-comp="uel"] .uhero p { color: #f0c19a; }
+
+.comp-sw { display: flex; gap: 6px; width: 100%; margin: 0 0 12px; padding: 5px; border-radius: 99px;
+  background: color-mix(in srgb, var(--brand) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 38%, var(--line));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 8%, transparent), 0 10px 28px -16px var(--brand); }
+.comp-sw button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; border: 0; border-radius: 99px; padding: 12px 10px;
+  background: transparent; color: var(--mute); font: 800 clamp(14px, 3.6vw, 18px)/1 "Barlow Condensed", sans-serif; letter-spacing: .5px; text-transform: uppercase; white-space: nowrap; transition: background .25s, color .25s, box-shadow .25s; }
+.comp-sw .cdot { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--dc); box-shadow: 0 0 8px color-mix(in srgb, var(--dc) 70%, transparent); }
+.comp-sw button.on { color: #fff; background: linear-gradient(100deg, color-mix(in srgb, var(--brand) 88%, #fff 12%), color-mix(in srgb, var(--brand) 62%, #000));
+  box-shadow: 0 8px 20px -8px var(--brand), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.comp-sw button.on .cdot { background: transparent; border: 2px solid #fff; box-shadow: none; }
+.comp-sw button:not(.on):hover { color: var(--ink); }
+
+.uhero { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; min-height: 0; padding: 20px clamp(18px, 3.4vw, 30px) 30px; border-radius: 22px; text-align: left; }
+:root[data-comp="uel"] .uhero { background: radial-gradient(110% 130% at 88% 30%, #8a3a06 0, #2e1403 52%, #100701 90%); }
+:root:not([data-comp="uel"]) .uhero { background: radial-gradient(110% 130% at 88% 30%, #123a9c 0, #061540 52%, #020716 90%); }
+.uhero::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: repeating-radial-gradient(circle at calc(100% - 52px) 50%, transparent 0 46px, rgba(255, 255, 255, .06) 46px 47.5px); }
+.uhero h2 { display: block; font-size: clamp(28px, 6vw, 56px); line-height: .95; letter-spacing: .5px; }
+.uhero h2 em { font-size: 1em; letter-spacing: inherit; color: var(--hl); -webkit-text-fill-color: var(--hl); background: none; animation: none; }
+.uhero p { margin: 6px 0 0; font-size: clamp(12px, 2.6vw, 15px); letter-spacing: 2.5px; color: color-mix(in srgb, var(--hl) 70%, #7c8aa5); }
+.uhero .uorb { width: clamp(52px, 11vw, 66px); height: clamp(64px, 13.5vw, 80px); justify-self: end; border-radius: 12px; background: rgba(0, 0, 0, .34); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); order: 0; transform: none; margin: 0; }
+.uhero .uorb .core.taca-h { inset: 0; left: 0; top: 0; margin: auto; width: 66%; height: 66%; }
+.ustripe { position: absolute; left: clamp(18px, 3.4vw, 30px); right: clamp(18px, 3.4vw, 30px); bottom: 12px; height: 3px; display: flex; border-radius: 3px; overflow: hidden; }
+.ustripe b { flex: 1; } .ustripe b:nth-child(1) { background: var(--s1); } .ustripe b:nth-child(2) { background: var(--s2); } .ustripe b:nth-child(3) { background: var(--s3); }
+@media (max-width: 560px) { .uhero { grid-template-columns: minmax(0, 1fr) auto; text-align: left; } .uhero .uorb { order: 0; transform: none; margin: 0; } }
