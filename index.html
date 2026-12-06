@@ -6,19 +6,19 @@
 <title>Conpions</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233d8bff'/%3E%3Cstop offset='1' stop-color='%230a2460'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M32 10l4.2 12.8H50l-11 8 4.2 12.8L32 35.6 20.8 43.6 25 30.8 14 22.8h13.8z' fill='%23fff'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
 <script>
   // aplica o tema antes de renderizar (evita piscar)
   try {
     var t = localStorage.getItem('ucl26.theme') || 'dark';
     document.documentElement.dataset.theme = t;
   } catch (e) {}
-  // competição: ?comp=uecl na URL ou a última escolhida (ucl = Champions, uecl = Conference)
+  // competição: ?comp=uel na URL ou a última escolhida (ucl = Champions, uel = Europa League)
   try {
     var q = new URLSearchParams(location.search).get('comp');
-    if (q === 'ucl' || q === 'uecl') localStorage.setItem('ucl26.comp', JSON.stringify(q));
+    if (q === 'ucl' || q === 'uel') localStorage.setItem('ucl26.comp', JSON.stringify(q));
     var c = JSON.parse(localStorage.getItem('ucl26.comp'));
-    document.documentElement.dataset.comp = c === 'uecl' ? 'uecl' : 'ucl';
+    document.documentElement.dataset.comp = c === 'uel' ? 'uel' : 'ucl';
   } catch (e) { document.documentElement.dataset.comp = 'ucl'; }
 </script>
 <script>
@@ -53,7 +53,7 @@
 (function () {
   var box = document.getElementById('intro'); if (!box) return;
   var root = document.documentElement;
-  if (root.dataset.comp === 'uecl') document.getElementById('ititle').innerHTML = 'CONFERENCE<em>LEAGUE</em>';
+  if (root.dataset.comp === 'uel') document.getElementById('ititle').innerHTML = 'EUROPA<em>LEAGUE</em>';
   if (root.classList.contains('no-intro')) { box.remove(); return; }
   root.classList.add('intro-on');
   try { sessionStorage.setItem('ucl.intro', '1'); } catch (e) {}
@@ -98,7 +98,7 @@
   </section>
   <div class="comp-sw" role="group" aria-label="Competição">
     <button type="button" data-comp="ucl">Champions League</button>
-    <button type="button" data-comp="uecl">Conference League</button>
+    <button type="button" data-comp="uel">Europa League</button>
   </div>
   <div id="status" class="status" aria-live="polite"></div>
   <section id="v-jogos"></section>
@@ -113,7 +113,7 @@
   <section id="v-usuario" hidden></section>
 </main>
 
-<footer>Acertou o placar: <b>3 pts</b> · Acertou vencedor ou empate: <b>1 pt</b> · 🔥 Jogo em destaque: <b>pontos x2</b> (2 por rodada) · 🚌 Apostou no visitante e ele venceu: <b>+1 pt</b> (não dobra) · Palpites fecham no apito inicial.<p class="ctt">Dúvidas ou sugestões? <a href="https://wa.me/5518997791322" target="_blank" rel="noopener">(18) 99779-1322</a></p><p class="ctt" style="opacity:.5;font-size:12px">versão 32 · Conference League · regras, hall da fama, admin e PIN</p></footer>
+<footer>Acertou o placar: <b>3 pts</b> · Acertou vencedor ou empate: <b>1 pt</b> · 🔥 Jogo em destaque: <b>pontos x2</b> (2 por rodada) · 🚌 Apostou no visitante e ele venceu: <b>+1 pt</b> (não dobra) · Palpites fecham no apito inicial.<p class="ctt">Dúvidas ou sugestões? <a href="https://wa.me/5518997791322" target="_blank" rel="noopener">(18) 99779-1322</a></p><p class="ctt" style="opacity:.5;font-size:12px">versão 33 · Europa League · regras, hall da fama, admin e PIN</p></footer>
 <div id="rkmenu" class="hmenu" role="menu" hidden>
   <button data-view="ranking" role="menuitem">🏆 Ranking</button>
   <button data-view="regras" role="menuitem">📜 Regras</button>
@@ -128,6 +128,6 @@
   <button data-view="art" role="menuitem">🥇 Artilharia</button>
   <button data-view="hall" role="menuitem">🏛️ Hall da Fama</button>
 </div>
-<script src="script.js?v=32"></script>
+<script src="script.js?v=33"></script>
 </body>
 </html>
