@@ -1607,7 +1607,7 @@ syncMenu(state.view);
   const R = document.documentElement, h = COMP.id === 'uel' ? ['EUROPA', 'LEAGUE'] : ['CHAMPIONS', 'LEAGUE'];
   document.title = 'Conpions · ' + COMP.name;
   const brand = document.querySelector('.brand b'); if (brand) brand.textContent = COMP.short;
-  const ht = document.querySelector('#hero h2'); if (ht) ht.innerHTML = h[0] + '<em>' + h[1] + '</em>';
+  const ht = document.querySelector('#hero h2'); if (ht) ht.innerHTML = h[0] + ' <em>' + h[1] + '</em>';
   document.querySelectorAll('[data-comp]').forEach(b => b.classList.toggle('on', b.dataset.comp === COMP.id));
   document.addEventListener('click', e => {
     const b = e.target.closest('button[data-comp]'); if (!b || b.dataset.comp === COMP.id) return;
