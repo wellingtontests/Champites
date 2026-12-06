@@ -1921,3 +1921,19 @@ html.noscroll, body.noscroll { overflow: hidden; }
 .rl-pt.p3 { color: #19a866; } .rl-pt.p1 { color: var(--brand); } .rl-pt.p0 { color: var(--bad); }
 .rl-d { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--mute); font-size: 14px; line-height: 1.45; }
 .rl p.rl-ex { margin: 0; font-size: 13px; }
+
+
+/* 99. EUROPA LEAGUE + TROCA DE COMPETIÇÃO ================================= */
+.comp-sw { display: flex; gap: 6px; padding: 4px; margin: 0 0 14px; border-radius: 99px; background: var(--field); border: 1px solid var(--line); width: fit-content; max-width: 100%; }
+.comp-sw button { flex: 1 1 auto; border: 0; background: transparent; color: var(--mute); font: 700 14px Barlow, sans-serif; padding: 8px 16px; border-radius: 99px; white-space: nowrap; transition: background .2s, color .2s; }
+.comp-sw button.on { background: var(--brand); color: var(--brand-ink); box-shadow: 0 5px 14px -6px color-mix(in srgb, var(--brand) 80%, transparent); }
+@media (max-width: 420px) { .comp-sw { width: 100%; } .comp-sw button { padding: 8px 6px; font-size: 13px; } }
+
+
+:root[data-comp="uel"] { --brand: #d9600b; --gold: #d9600b; --ok: #d9600b; --z-lib: #d9600b; --z-pre: #f0a46b; }
+:root[data-comp="uel"][data-theme="dark"] { --brand: #ff8a2b; --gold: #ff8a2b; --ok: #ff8a2b; --z-lib: #ff8a2b; --z-pre: #ffb878; }
+:root[data-comp="uel"] #intro { background: radial-gradient(75% 65% at 50% 46%, #8a3a06 0%, #2e1403 42%, #100701 82%); }
+:root[data-comp="uel"] .ititle em { color: #ffd0a6; }
+:root[data-comp="uel"] .uhero { background: radial-gradient(110% 90% at 85% 20%, #8a3a06 0, #2e1403 48%, #100701 85%); }
+:root[data-comp="uel"] .uhero h2 em { background-image: linear-gradient(100deg, #ffd0a6 30%, #fff 50%, #ffd0a6 70%); }
+:root[data-comp="uel"] .uhero p { color: #f0c19a; }
