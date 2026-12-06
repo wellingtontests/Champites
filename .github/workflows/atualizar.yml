@@ -1,4 +1,4 @@
-name: Atualizar Champions League
+name: Atualizar Champions e Europa League
 
 on:
   schedule:
@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Baixar jogos, classificação e artilharia
+      - name: Baixar Champions (jogos, classificação e artilharia)
         env:
           TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
         run: |
@@ -25,9 +25,28 @@ jobs:
           sleep 7
           curl -sf -H "X-Auth-Token: $TOKEN" "$B/scorers?season=2026&limit=50" -o artilharia.json
 
+      # Se o plano do football-data não cobrir a Europa League, só este passo falha
+      # e a Champions continua sendo salva normalmente.
+      - name: Baixar Europa League (jogos, classificação e artilharia)
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
+        run: |
+          B=https://api.football-data.org/v4/competitions/EL
+          sleep 7
+          # baixa para arquivo temporário e só troca o arquivo do site se deu certo
+          curl -sf -H "X-Auth-Token: $TOKEN" "$B/matches?season=2026" -o jogos-uel.tmp
+          mv jogos-uel.tmp jogos-uel.json
+          sleep 7
+          curl -sf -H "X-Auth-Token: $TOKEN" "$B/standings?season=2026" -o classificacao-uel.tmp
+          mv classificacao-uel.tmp classificacao-uel.json
+          sleep 7
+          curl -sf -H "X-Auth-Token: $TOKEN" "$B/scorers?season=2026&limit=50" -o artilharia-uel.tmp
+          mv artilharia-uel.tmp artilharia-uel.json
+
       - name: Salvar se mudou
         run: |
           git config user.name "robo-champions"
           git config user.email "robo@users.noreply.github.com"
-          git add jogos.json classificacao.json artilharia.json
-          git diff --staged --quiet || (git commit -m "Atualiza dados da Champions" && git push)
+          git add jogos*.json classificacao*.json artilharia*.json
+          git diff --staged --quiet || (git commit -m "Atualiza dados da Champions e Europa League" && git push)
