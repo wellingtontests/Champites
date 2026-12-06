@@ -235,13 +235,18 @@ const scTeam = v => String(v || '').split('|')[1] || '';
 const nz = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const scMatch = (pick, who) => { const a = nz(pick), b = nz(who); return !!a && !!b && (a === b || b.endsWith(' ' + a) || a.endsWith(' ' + b)); };
 function scResult(g, picks) {   // null = sem escolha · wait = aguardando · hit · miss
+  return null;   // escolha de artilheiro removida (mesma pontuação da PremierLiga)
   const v = picks[scKey(g)]; if (!v || !isFeat(g)) return null;
   if (!g.done || !Array.isArray(g.goals)) return 'wait';
   return g.goals.some(n => scMatch(scName(v), n)) ? 'hit' : 'miss';
 }
 const scPts = (g, picks) => scResult(g, picks) === 'hit' ? SC_BONUS : 0;
+/* visitante que vence: palpitou vitória de quem joga fora e o visitante venceu -> +1 (bônus fixo, não dobra nos destaques) */
+const AWAY_BONUS = 1;
+const awayPts = (g, picks) => { const p = picks[g.id]; return p && g.done && p[1] > p[0] && g.as > g.hs ? AWAY_BONUS : 0; };
+const bonus = (g, picks) => scPts(g, picks) + awayPts(g, picks);
 const mult = g => isFeat(g) ? FEAT_X : 1;
-const total = picks => games().reduce((s, g) => s + (points(picks[g.id], g) || 0) * mult(g) + scPts(g, picks), 0);
+const total = picks => games().reduce((s, g) => s + (points(picks[g.id], g) || 0) * mult(g) + bonus(g, picks), 0);
 function stats(picks) {
   let ex = 0, win = 0, miss = 0;
   games().forEach(g => { const p = points(picks[g.id], g); if (p === 3) ex++; else if (p === 1) win++; else if (p === 0) miss++; });
@@ -276,7 +281,7 @@ function groupPicks(g, forceOpen) {   // palpites dos outros só aparecem depois
   return `<details class="amigos" data-g="${g.id}" ${forceOpen || state.openG?.has(g.id) ? 'open' : ''}><summary>Palpites da galera (${all.length})</summary><ul>${all.map(p => {
     const pt = points(p.picks[g.id], g), sr = scResult(g, p.picks), sv = p.picks[scKey(g)];
     const tag = sv && isFeat(g) ? `<span class="sc-tag ${sr || ''}">⚽ ${esc(scName(sv))}${scTeam(sv) ? ' · ' + esc(scTeam(sv)) : ''}${sr === 'hit' ? ' ✓ +' + SC_BONUS : sr === 'miss' ? ' ✗' : ''}</span>` : '';
-    return `<li><span class="tn">${avatarOf(p)}${esc(p.name)}${p.id === state.me?.id ? ' (você)' : ''}</span><b>${esc(p.picks[g.id][0])} × ${esc(p.picks[g.id][1])}</b>${pt === null ? '<span></span>' : `<span class="pts p${pt}">+${pt * mult(g) + scPts(g, p.picks)}</span>`}${tag}${rxRow(g, p)}</li>`; }).join('')}</ul></details>`;
+    return `<li><span class="tn">${avatarOf(p)}${esc(p.name)}${p.id === state.me?.id ? ' (você)' : ''}</span><b>${esc(p.picks[g.id][0])} × ${esc(p.picks[g.id][1])}</b>${pt === null ? '<span></span>' : `<span class="pts p${pt}">+${pt * mult(g) + bonus(g, p.picks)}</span>`}${tag}${rxRow(g, p)}</li>`; }).join('')}</ul></details>`;
 }
 const verdict = pt => pt === 3 ? '<span class="vd v3">✓ Cravou</span>' : pt === 1 ? '<span class="vd v1">✓ Acertou o vencedor</span>' : pt === 0 ? '<span class="vd v0">✗ Errou</span>' : '<span class="vd vw">⏳ Aguardando</span>';
 function picksPanel(r) {
@@ -284,11 +289,11 @@ function picksPanel(r) {
   const all = games().filter(g => r.picks[g.id] || (isFeat(g) && r.picks[scKey(g)])), hidden = own ? 0 : all.filter(g => !g.done).length;
   const list = all.filter(g => own || g.done).sort((a, b) => (a.done - b.done) || (a.done ? b.when - a.when : a.when - b.when));
   const st = stats(r.picks), pts = ptsOf(r);
-  const sum = `<div class="psum"><span><b>${pts}</b> pts</span><span><b>${st.ex}</b> cravadas</span><span><b>${st.win}</b> vencedor</span><span><b>${st.miss}</b> erros</span><span><b>${games().filter(g => scResult(g, r.picks) === 'hit').length}</b> ⚽ artilheiros</span></div>`;
+  const sum = `<div class="psum"><span><b>${pts}</b> pts</span><span><b>${st.ex}</b> cravadas</span><span><b>${st.win}</b> vencedor</span><span><b>${st.miss}</b> erros</span></div>`;
   return `<div class="panel"><h3 style="margin:0 0 8px" class="tn">${avatarOf(r)}Palpites de ${esc(r.name)}${own ? ' (você)' : ''}</h3>${sum}${list.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Jogo</th><th class="n">Palpite</th><th class="n">Real</th><th>Resultado</th><th class="n">Pts</th></tr></thead><tbody>${list.map(g => {
     const p = r.picks[g.id], pt = points(p, g), sv = isFeat(g) ? r.picks[scKey(g)] : null, sr = scResult(g, r.picks);
     const stag = sv ? `<br><small class="sc-tag-s ${sr || ''}">⚽ ${esc(scName(sv))}${sr === 'hit' ? ' ✓ +' + SC_BONUS : sr === 'miss' ? ' ✗' : ''}</small>` : '';
-    return `<tr><td><span class="tn">${badge(g.hb, 'mini')}${esc(g.home)}</span> × <span class="tn">${esc(g.away)}${badge(g.ab, 'mini')}</span><br><small style="color:var(--mute)">${RN(g.round)}</small></td><td class="n">${p ? esc(p[0]) + ' × ' + esc(p[1]) : '—'}${stag}</td><td class="n">${g.done ? g.hs + ' × ' + g.as : '—'}</td><td>${p ? verdict(pt) : '<span class="vd vw">só artilheiro</span>'}</td><td class="n">${!g.done ? '…' : '+' + ((pt || 0) * mult(g) + scPts(g, r.picks))}</td></tr>`; }).join('')}</tbody></table></div>` : `<div class="empty">${hidden ? 'Nenhum jogo dessa pessoa terminou ainda.' : 'Essa pessoa ainda não tem palpites.'}</div>`}${hidden ? `<p class="lock" style="margin:10px 0 0">🔒 ${hidden} ${hidden === 1 ? 'palpite escondido' : 'palpites escondidos'} até o jogo terminar.</p>` : ''}</div>`;
+    return `<tr><td><span class="tn">${badge(g.hb, 'mini')}${esc(g.home)}</span> × <span class="tn">${esc(g.away)}${badge(g.ab, 'mini')}</span><br><small style="color:var(--mute)">${RN(g.round)}</small></td><td class="n">${p ? esc(p[0]) + ' × ' + esc(p[1]) : '—'}${stag}</td><td class="n">${g.done ? g.hs + ' × ' + g.as : '—'}</td><td>${p ? verdict(pt) : '<span class="vd vw">só artilheiro</span>'}</td><td class="n">${!g.done ? '…' : '+' + ((pt || 0) * mult(g) + bonus(g, r.picks))}</td></tr>`; }).join('')}</tbody></table></div>` : `<div class="empty">${hidden ? 'Nenhum jogo dessa pessoa terminou ainda.' : 'Essa pessoa ainda não tem palpites.'}</div>`}${hidden ? `<p class="lock" style="margin:10px 0 0">🔒 ${hidden} ${hidden === 1 ? 'palpite escondido' : 'palpites escondidos'} até o jogo terminar.</p>` : ''}</div>`;
 }
 
 const left = w => { const m = Math.max(0, Math.round((w - Date.now()) / 6e4)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
@@ -370,7 +375,7 @@ function matchInfo(g) {
     <h5 class="ci-title">Em quem a galera apostou</h5>${crowd(g)}</div></details>`;
 }
 function card(g, i = 0) {
-  const locked = Date.now() >= g.when, p = myPicks()[g.id], dv = state.draft[g.id], pts = points(p, g), sb = scPts(g, myPicks()), pv = pts == null ? (sb || null) : pts * mult(g) + sb;
+  const locked = Date.now() >= g.when, p = myPicks()[g.id], dv = state.draft[g.id], pts = points(p, g), sb = bonus(g, myPicks()), pv = pts == null ? (sb || null) : pts * mult(g) + sb;
   const dec = g.done && g.hs !== g.as, hw = dec ? (g.hs > g.as ? 'w' : 'l') : '', aw = dec ? (g.hs > g.as ? 'l' : 'w') : '';
   const hr = new Date(g.when).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const st = g.done ? '<span class="st">Encerrado</span>' : g.live ? `<span class="st live"><i class="dot"></i>${liveLbl(g)}${g.min && g.lst === 'IN_PLAY' ? ' · ' + g.min + "'" : ''}</span>` : locked ? '<span class="st live"><i class="dot"></i>Em andamento</span>' : '';
@@ -382,7 +387,7 @@ function card(g, i = 0) {
         <input type="number" inputmode="numeric" min="0" max="30" data-a="${g.id}" value="${dv ? dv[1] : p ? p[1] : ''}" ${locked ? 'disabled' : ''} aria-label="Gols ${esc(g.away)}">
       </div>`;
   let foot;
-  if (g.done) foot = `<span>Seu palpite: ${p ? p[0] + ' × ' + p[1] : '—'}</span><span class="pts p${pts ?? 0}">${p || sb ? (pts === 3 ? '🎯 ' : '') + '+' + pv + ' pt' + (pv === 1 ? '' : 's') : 'sem palpite'}</span>`;
+  if (g.done) foot = `<span>Seu palpite: ${p ? p[0] + ' × ' + p[1] : '—'}${awayPts(g, myPicks()) ? ' <em class="awtag">🚌 +' + AWAY_BONUS + ' visitante</em>' : ''}</span><span class="pts p${pts ?? 0}">${p || sb ? (pts === 3 ? '🎯 ' : '') + '+' + pv + ' pt' + (pv === 1 ? '' : 's') : 'sem palpite'}</span>`;
   else if (locked) foot = `<span>Palpites fechados${p ? ` · seu palpite ${p[0]} × ${p[1]}` : ''}</span>`;
   else foot = `<span>${p ? 'Palpite salvo' : 'Sem palpite'} · <em class="cd" data-when="${g.when}">${left(g.when)}</em></span><button class="btn ${p ? 'ghost' : ''}" data-save="${g.id}">${p ? 'Atualizar' : 'Salvar palpite'}</button>`;
   return `<article class="game ${g.done ? 'done' : locked ? 'live' : ''} ${g.done && pts === 3 ? 'hit3' : ''} ${isFeat(g) ? 'feat' : ''}" style="--i:${Math.min(i, 14)}">${isFeat(g) ? `<div class="featb">🔥 Jogo em destaque · pontos x${FEAT_X}</div>` : ''}
@@ -392,6 +397,7 @@ function card(g, i = 0) {
 }
 
 function scBlock(g) {
+  return '';
   if (!isFeat(g)) return '';
   const v = myPicks()[scKey(g)], locked = Date.now() >= g.when || g.done, res = scResult(g, myPicks());
   if (!v && locked && state.me) return `<div class="scpick off" data-gid="${g.id}"><div class="sc-h"><span>⚽ Cravada no artilheiro</span><b>+${SC_BONUS}</b></div><p class="sc-none">Você não escolheu um jogador neste jogo.</p></div>`;
@@ -477,7 +483,7 @@ function openGd(gid) {
 function closeGd() { const d = $('#gddlg'); if (d) d.hidden = true; state.gd = ''; document.body.classList.remove('noscroll'); }
 function featInfo(r) {
   const f = games().filter(g => g.round === r && isFeat(g)); if (!f.length) return '';
-  return `<div class="featinfo">🔥 <b>${f.length === 1 ? 'Jogo em destaque' : f.length + ' jogos em destaque'}</b> nesta rodada: pontos em dobro (placar exato = ${3 * FEAT_X} pts, vencedor ou empate = ${FEAT_X} pts). Escolha também <b>1 jogador</b>: se ele marcar, <b>+${SC_BONUS} pts</b> extras. ${f.map(g => `<span>${esc(g.home)} × ${esc(g.away)}</span>`).join('')}</div>`;
+  return `<div class="featinfo">🔥 <b>${f.length === 1 ? 'Jogo em destaque' : f.length + ' jogos em destaque'}</b> nesta rodada: pontos em dobro (placar exato = ${3 * FEAT_X} pts, vencedor ou empate = ${FEAT_X} pts). ${f.map(g => `<span>${esc(g.home)} × ${esc(g.away)}</span>`).join('')}</div>`;
 }
 function renderJogos() {
   if (!games().length) { $('#v-jogos').innerHTML = state.loading ? skel() : tokenPanel(); return; }
@@ -494,7 +500,7 @@ function renderJogos() {
     <select id="rsel" aria-label="Escolher rodada">${Array.from({ length: ROUNDS }, (_, i) => i + 1).map(n =>
       `<option value="${n}" ${n === state.round ? 'selected' : ''}>${RN(n)}${n === currentRound() ? ' (atual)' : ''}</option>`).join('')}</select>
     <button class="nav" data-r="1" ${state.round >= ROUNDS ? 'disabled' : ''} aria-label="Próxima rodada">›</button></div>
-    ${featInfo(state.round)}${prog}${list.length ? body : '<div class="empty">Sem jogos nesta rodada.</div>'}${state.me && (list.some(g => Date.now() < g.when && !g.done) || Object.keys(state.draft).length) ? `<div class="saveall"><button class="btn" id="saveall">💾 Salvar todos os palpites</button><small id="sa-n"></small></div>` : ''}`;
+    ${featInfo(state.round)}${prog}${list.length ? body : '<div class="empty">Sem jogos nesta rodada.</div>'}`;   // barra "Salvar todos os palpites" removida: cada jogo tem o seu botão Salvar/Atualizar
   updSaveAll();
 }
 /* salvar todos de uma vez: lê os campos da rodada aberta e grava tudo em uma única escrita */
@@ -704,7 +710,7 @@ function renderGrupos() {
 
 /* pontos só dos jogos de uma rodada (mesma regra: 3 / 1 / x2 nos destaques) */
 function ptsRound(picks, r) {
-  return games().filter(g => g.round === r).reduce((s, g) => s + (points(picks[g.id], g) || 0) * mult(g) + scPts(g, picks), 0);
+  return games().filter(g => g.round === r).reduce((s, g) => s + (points(picks[g.id], g) || 0) * mult(g) + bonus(g, picks), 0);
 }
 function statsRound(picks, r) {
   let ex = 0, win = 0, miss = 0, played = 0;
@@ -817,12 +823,12 @@ function allPicksView() {
   const rounds = [...new Set(games().map(g => g.round).filter(Boolean))].sort((a, b) => a - b), cur = currentRound();
   if (!state.apOpen) state.apOpen = new Set([cur]);
   const all = games().filter(g => p.picks[g.id]), tot = ptsOf(p), st = stats(p.picks);
-  const head = `<div class="psum ap-sum"><span><b>${all.length}</b> palpites</span><span><b>${tot}</b> pts</span><span><b>${st.ex}</b> cravadas</span><span><b>${games().filter(g => scResult(g, p.picks) === 'hit').length}</b> ⚽ artilheiros</span></div>`;
+  const head = `<div class="psum ap-sum"><span><b>${all.length}</b> palpites</span><span><b>${tot}</b> pts</span><span><b>${st.ex}</b> cravadas</span></div>`;
   const body = rounds.map(r => {
     const gl = games().filter(g => g.round === r).sort((a, b) => a.when - b.when), mine_ = gl.filter(g => p.picks[g.id] || (isFeat(g) && p.picks[scKey(g)]));
     const pts = ptsRound(p.picks, r), miss = gl.filter(g => !g.done && Date.now() < g.when && !p.picks[g.id]).length;
     const rows = mine_.map(g => {
-      const pk = p.picks[g.id], pt = points(pk, g), sv = isFeat(g) ? p.picks[scKey(g)] : null, sr = scResult(g, p.picks), tot_ = g.done ? (pt || 0) * mult(g) + scPts(g, p.picks) : null;
+      const pk = p.picks[g.id], pt = points(pk, g), sv = isFeat(g) ? p.picks[scKey(g)] : null, sr = scResult(g, p.picks), tot_ = g.done ? (pt || 0) * mult(g) + bonus(g, p.picks) : null;
       const tag = sv ? `<small class="sc-tag-s ${sr || ''}">⚽ ${esc(scName(sv))}${sr === 'hit' ? ' ✓ +' + SC_BONUS : sr === 'miss' ? ' ✗' : ''}</small>` : '';
       return `<li class="ap-g ${g.done ? (pt === 3 ? 'h3' : pt === 1 ? 'h1' : 'h0') : ''}"><div class="ap-t"><span class="tn">${badge(g.hb, 'mini')}${esc(g.home)}</span><b class="ap-pk">${pk ? esc(pk[0]) + ' × ' + esc(pk[1]) : '—'}</b><span class="tn r">${esc(g.away)}${badge(g.ab, 'mini')}</span></div>
         <div class="ap-m"><small>${g.done ? 'Real ' + g.hs + ' × ' + g.as : esc(fmt(g.when))}${isFeat(g) ? ' · 🔥 x2' : ''}</small>${tag}${tot_ === null ? '' : `<span class="pts p${pt === 3 ? 3 : pt === 1 ? 1 : 0}">+${tot_}</span>`}</div></li>`;
@@ -1090,16 +1096,27 @@ function swapView(v, dir) {
   $('#hero').hidden = v !== 'jogos';
   render(); centerTab();
 }
-/* ---------- menu hambúrguer (Jogos, Classificação, Artilharia) ---------- */
+/* ---------- menus hambúrguer: Futebol (Jogos, Classificação, Artilharia) e Usuário (Usuário, Grupos) ---------- */
 const HM_NAMES = { jogos: 'Jogos', class: 'Classificação', art: 'Artilharia' };
+const USR_NAMES = { usuario: 'Usuário', grupos: 'Grupos' };
 function syncMenu(v) {
-  const inside = v in HM_NAMES;
-  document.querySelectorAll('[data-hm]').forEach(b => { b.classList.toggle('on', inside); const l = b.querySelector('.hm-l'); if (l) l.textContent = inside ? HM_NAMES[v] : 'Futebol'; });
-  document.querySelectorAll('#hmenu button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  [['fut', HM_NAMES, 'Futebol'], ['usr', USR_NAMES, 'Usuário']].forEach(([key, names, def]) => {
+    const inside = v in names;
+    document.querySelectorAll(`[data-hm="${key}"]`).forEach(b => { b.classList.toggle('on', inside); const l = b.querySelector('.hm-l'); if (l) l.textContent = inside ? names[v] : def; });
+  });
+  document.querySelectorAll('#hmenu button, #usrmenu button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
 }
-function closeHm() { const m = $('#hmenu'); if (!m || m.hidden || m.classList.contains('closing')) return; document.querySelectorAll('[data-hm]').forEach(b => b.setAttribute('aria-expanded', 'false')); m.classList.add('closing'); setTimeout(() => { m.hidden = true; m.classList.remove('closing'); }, 160); }
+function closeHm(except) {
+  document.querySelectorAll('[data-hm]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  ['#hmenu', '#usrmenu'].forEach(sel => {
+    const m = $(sel); if (!m || m === except || m.hidden || m.classList.contains('closing')) return;
+    m.classList.add('closing'); setTimeout(() => { m.hidden = true; m.classList.remove('closing'); }, 160);
+  });
+}
 function toggleHm(btn) {
-  const m = $('#hmenu'); if (!m.hidden) return closeHm();
+  const m = $(btn.dataset.hm === 'usr' ? '#usrmenu' : '#hmenu'); if (!m) return;
+  if (!m.hidden && !m.classList.contains('closing')) return closeHm();
+  closeHm(m);
   m.classList.remove('closing'); m.hidden = false; const r = btn.getBoundingClientRect();
   if (innerWidth <= 820) {   // barra inferior: abre pra cima
     m.style.top = Math.max(8, Math.round(r.top - m.offsetHeight - 10)) + 'px';
@@ -1211,7 +1228,7 @@ document.addEventListener('change', e => { if (e.target.id === 'photoin') { pick
 /* ---------- eventos ---------- */
 document.addEventListener('click', async e => {
   if (!e.target.closest('#tpick')) $('#tpick')?.classList.remove('open');
-  if (!e.target.closest('#hmenu,[data-hm]')) closeHm();
+  if (!e.target.closest('#hmenu,#usrmenu,[data-hm]')) closeHm();
   if (!e.target.closest('#rmenu,[data-rmenu]')) { const m = $('#rmenu'); if (m && !m.hidden) { m.hidden = true; document.querySelectorAll('[data-rmenu]').forEach(b => b.setAttribute('aria-expanded', 'false')); } }
   if (!e.target.closest('#bkmenu,[data-bkmenu]')) { const m = $('#bkmenu'); if (m && !m.hidden) { m.hidden = true; document.querySelectorAll('[data-bkmenu]').forEach(b => b.setAttribute('aria-expanded', 'false')); } }
   const gdEl = e.target.closest('[data-gd]'); if (gdEl && !e.target.closest('input,select')) return openGd(gdEl.dataset.gd);
@@ -1220,7 +1237,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.gdclose !== undefined) return closeGd();
   if (t.dataset.gdtab) { state.gdTab = t.dataset.gdtab; return fillGd(); }
   if (t.dataset.hm !== undefined) return toggleHm(t);
-  if (t.closest('#hmenu')) closeHm();
+  if (t.closest('#hmenu,#usrmenu')) closeHm();
   if (t.dataset.tmenu !== undefined) { const o = $('#tpick').classList.toggle('open'); t.setAttribute('aria-expanded', o); return; }
   if (t.dataset.sc) return state.me ? openSc(t.dataset.sc) : show('usuario');
   if (t.dataset.scclose !== undefined) return closeSc();
