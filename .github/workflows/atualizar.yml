@@ -26,23 +26,24 @@ jobs:
           curl -sf -H "X-Auth-Token: $TOKEN" "$B/scorers?season=2026&limit=50" -o artilharia.json
 
       # Se o plano do football-data não cobrir a Europa League, só este passo falha
-      # e a Champions continua sendo salva normalmente.
+      # e a Champions continua sendo salva normalmente. O log mostra o código HTTP e a
+      # mensagem que a API devolveu, para a gente saber o motivo.
       - name: Baixar Europa League (jogos, classificação e artilharia)
         continue-on-error: true
         env:
           TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
         run: |
           B=https://api.football-data.org/v4/competitions/EL
+          baixar() {
+            code=$(curl -s -o "$2.tmp" -w "%{http_code}" -H "X-Auth-Token: $TOKEN" "$B/$1")
+            echo "[$2] HTTP $code"
+            if [ "$code" = "200" ]; then mv "$2.tmp" "$2"; else head -c 400 "$2.tmp"; echo; rm -f "$2.tmp"; return 1; fi
+          }
+          baixar "matches?season=2026" jogos-uel.json || exit 1
           sleep 7
-          # baixa para arquivo temporário e só troca o arquivo do site se deu certo
-          curl -sf -H "X-Auth-Token: $TOKEN" "$B/matches?season=2026" -o jogos-uel.tmp
-          mv jogos-uel.tmp jogos-uel.json
+          baixar "standings?season=2026" classificacao-uel.json
           sleep 7
-          curl -sf -H "X-Auth-Token: $TOKEN" "$B/standings?season=2026" -o classificacao-uel.tmp
-          mv classificacao-uel.tmp classificacao-uel.json
-          sleep 7
-          curl -sf -H "X-Auth-Token: $TOKEN" "$B/scorers?season=2026&limit=50" -o artilharia-uel.tmp
-          mv artilharia-uel.tmp artilharia-uel.json
+          baixar "scorers?season=2026&limit=50" artilharia-uel.json
 
       - name: Salvar se mudou
         run: |
