@@ -1,11 +1,20 @@
-/* Champites (UEFA Champions League 2026/27) — HTML + CSS + JS puro, roda no GitHub Pages.
+/* Conpions (UEFA Champions League + Europa League 2026/27) — HTML + CSS + JS puro, roda no GitHub Pages.
    Jogos: jogos.json (robô do GitHub) ou football-data.org. Palpites e ranking: Firebase Firestore. */
 const SEASON = '2026';
-const ROUNDS = 13;   // 1-8 fase de liga, 9 playoffs, 10 oitavas, 11 quartas, 12 semi, 13 final
+/* Competições do site. A escolhida vem de <html data-comp> (definido no index.html, vale ?comp=uel na URL). 
+   lr = nº de rodadas da fase de liga; depois vêm Playoffs, Oitavas, Quartas, Semi e Final. */
+const COMPS = {
+  ucl:  { id: 'ucl',  code: 'CL',   short: 'UCL',  name: 'Champions League',  full: 'UEFA Champions League',  lr: 8, files: '',      ov: 'ucl_ov',  hall: 'ucl_hall_',  tree: 'UEFA<br>CHAMPIONS<br>LEAGUE' },
+  uel:  { id: 'uel',  code: 'EL',   short: 'UEL',  name: 'Europa League',     full: 'UEFA Europa League',     lr: 8, files: '-uel',  ov: 'uel_ov',  hall: 'uel_hall_',  tree: 'UEFA<br>EUROPA<br>LEAGUE' }
+};
+const COMP = COMPS[document.documentElement.dataset.comp] || COMPS.ucl;
+const LR = COMP.lr, PO = LR + 1, R16 = LR + 2, QF = LR + 3, SF = LR + 4, FIN = LR + 5;
+const ROUNDS = FIN;   // fase de liga, playoffs, oitavas, quartas, semi e final
 const TBD = 'A definir';
-const STG = { PLAYOFFS: 9, KNOCKOUT_ROUND_PLAY_OFFS: 9, LAST_16: 10, QUARTER_FINALS: 11, SEMI_FINALS: 12, FINAL: 13 };
-const RN = n => n <= 8 ? 'Rodada ' + n : ['Playoffs', 'Oitavas de final', 'Quartas de final', 'Semifinal', 'Final'][n - 9] || 'Fase ' + n;
-const API = `https://api.football-data.org/v4/competitions/CL/matches?season=${SEASON}`;
+const STG = { PLAYOFFS: PO, KNOCKOUT_ROUND_PLAY_OFFS: PO, LAST_16: R16, QUARTER_FINALS: QF, SEMI_FINALS: SF, FINAL: FIN };
+const RN = n => n <= LR ? 'Rodada ' + n : ['Playoffs', 'Oitavas de final', 'Quartas de final', 'Semifinal', 'Final'][n - LR - 1] || 'Fase ' + n;
+const FILE = n => n + COMP.files + '.json?' + Date.now();   // jogos.json (UCL) ou jogos-uel.json (Europa League)
+const API = `https://api.football-data.org/v4/competitions/${COMP.code}/matches?season=${SEASON}`;
 const FB_VER = '10.12.2';
 const FB_CFG = {
   apiKey: "AIzaSyAfzn4NlzZsSs0P9fGRj9KLDAtiAIdHd18",
@@ -15,9 +24,9 @@ const FB_CFG = {
   messagingSenderId: "952031258796",
   appId: "1:952031258796:web:6e2e200696054afe13d709"
 };
-const FB_COL = 'players_ucl';  // Champions separado do Brasileirão (coleção 'players')
+const FB_COL = 'players_ucl';  // mesma conta/PIN/grupos para as duas competições (os palpites ficam pelo id do jogo)
 const ADM_COL = 'ligas_admin';   // mesma coleção do admin da PremierLiga (mesmo projeto Firebase). Aqui usa os documentos ucl_ov e ucl_hall_<temporada>, que a PremierLiga ignora
-const ADM_OV = 'ucl_ov', ADM_HALL = 'ucl_hall_';
+const ADM_OV = COMP.ov, ADM_HALL = COMP.hall;
 const ADMIN_ID = 'wellington';   // só quem entra com este usuário (e confirma o PIN) vê o painel de administrador
 const ADMIN_WA = '5518997791322';
 
@@ -25,8 +34,9 @@ const ADMIN_WA = '5518997791322';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem('ucl26.' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('ucl26.' + k, JSON.stringify(v)); } catch {} }
+  key: k => 'ucl26.' + (COMP.id !== 'ucl' && ['games', 'tbl', 'scorers'].includes(k) ? COMP.id + '.' : '') + k,   // jogos/tabela/artilharia ficam separados por competição
+  get(k, d) { try { return JSON.parse(localStorage.getItem(store.key(k))) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(store.key(k), JSON.stringify(v)); } catch {} }
 };
 
 const GHUES_DEFAULT = () => [4, 28, 46, 140, 168, 195, 215, 258, 290, 330][Math.floor(Math.random() * 10)];
@@ -125,7 +135,7 @@ async function login(name, pin) {
 function norm(m) {
   const f = m.score?.fullTime || {};
   return {
-    id: String(m.id), round: m.stage && m.stage !== 'LEAGUE_STAGE' ? (STG[m.stage] || 9) : m.matchday, when: Date.parse(m.utcDate),
+    id: String(m.id), round: m.stage && m.stage !== 'LEAGUE_STAGE' ? (STG[m.stage] || PO) : m.matchday, when: Date.parse(m.utcDate),
     home: m.homeTeam.shortName || m.homeTeam.name || TBD, away: m.awayTeam.shortName || m.awayTeam.name || TBD,
     hb: m.homeTeam.crest, ab: m.awayTeam.crest, venue: '',
     done: m.status === 'FINISHED' && f.home != null, hs: f.home ?? null, as: f.away ?? null,
@@ -161,12 +171,12 @@ const currentRound = () => { const g = games().filter(x => !x.done && x.round);
 
 async function fetchGames() {
   let list = null;
-  try { const r = await fetch('jogos.json?' + Date.now()); if (r.ok) list = (await r.json()).matches; } catch {}
+  try { const r = await fetch(FILE('jogos')); if (r.ok) list = (await r.json()).matches; } catch {}
   if (!list && state.token) {
     let r;
     try { r = await fetch(API, { headers: { 'X-Auth-Token': state.token } }); }
     catch { throw new Error('Sem conexão ou o navegador bloqueou o pedido (CORS).'); }
-    if (r.status === 401 || r.status === 403) throw new Error('Chave inválida ou sem acesso à Champions League.');
+    if (r.status === 401 || r.status === 403) throw new Error('Chave inválida ou sem acesso à ' + COMP.name + '.');
     if (r.status === 429) throw new Error('Limite de pedidos atingido. Espere 1 minuto e tente de novo.');
     if (!r.ok) throw new Error('Erro ' + r.status + ' ao buscar os jogos.');
     list = (await r.json()).matches;
@@ -179,12 +189,12 @@ async function fetchGames() {
 }
 /* gols.json (opcional): { "idDoJogo": ["Haaland", "Saka"] } — completa quem marcou quando o jogos.json não traz */
 async function fetchGoals() {
-  try { const r = await fetch('gols.json?' + Date.now()); if (!r.ok) return;
+  try { const r = await fetch(FILE('gols')); if (!r.ok) return;
     const j = await r.json(); games().forEach(g => { if (Array.isArray(j[g.id])) g.goals = j[g.id]; }); } catch {}
 }
 async function fetchTable() {
   try {
-    const r = await fetch('classificacao.json?' + Date.now()); if (!r.ok) throw 0;
+    const r = await fetch(FILE('classificacao')); if (!r.ok) throw 0;
     const j = await r.json(), t = (j.standings || []).find(x => x.type === 'TOTAL') || j.standings?.[0];
     const rows = (t?.table || []).map(x => ({ pos: x.position, name: x.team.shortName || x.team.name, crest: x.team.crest,
       j: x.playedGames, v: x.won, e: x.draw, d: x.lost, gp: x.goalsFor, gc: x.goalsAgainst, sg: x.goalDifference, pts: x.points }));
@@ -193,7 +203,7 @@ async function fetchTable() {
 }
 async function fetchScorers() {
   let list = null;
-  try { const r = await fetch('artilharia.json?' + Date.now()); if (r.ok) { const j = await r.json(); list = Array.isArray(j) ? j : j.scorers; } } catch {}
+  try { const r = await fetch(FILE('artilharia')); if (r.ok) { const j = await r.json(); list = Array.isArray(j) ? j : j.scorers; } } catch {}
   if (!list && state.token) {
     try { const r = await fetch(API.replace('/matches?', '/scorers?limit=50&'), { headers: { 'X-Auth-Token': state.token } }); if (r.ok) list = (await r.json()).scorers; } catch {}
   }
@@ -319,7 +329,7 @@ async function refreshLive() {
   if (liveBusy || document.hidden || state.loading || !state.all?.g || !rolando()) return;
   liveBusy = true;
   try {
-    const r = await fetch('jogos.json?' + Date.now()); if (!r.ok) return;
+    const r = await fetch(FILE('jogos')); if (!r.ok) return;
     const list = (await r.json()).matches; if (!Array.isArray(list)) return;
     const antes = sigJogos(), fim = games().filter(g => g.done).length, gols = {}; games().forEach(g => { gols[g.id] = g.goals; });
     state.all = { ts: Date.now(), g: applyOvList(list.map(norm)) };
@@ -499,7 +509,7 @@ function renderTimes() {
     <button class="tsel" data-tmenu aria-expanded="false" aria-label="Escolher time"><span class="burger"><i></i><i></i><i></i></span>${badge(crest, 'mini')}<b>${esc(state.team)}</b><small>Trocar time</small></button>
     <div class="tmenu"><div class="tmenu-in"><div class="tgrid">${ts.map(([n, b], i) =>
       `<button class="tile ${n === state.team ? 'on' : ''}" style="--i:${i}" data-team="${esc(n)}">${badge(b)}<span>${esc(n)}</span></button>`).join('')}</div></div></div></div>
-    <section class="thead">${badge(crest, 'big')}<div><h3>${esc(state.team)}</h3><p>Champions League 2026/27</p>${formDots(state.team)}</div>
+    <section class="thead">${badge(crest, 'big')}<div><h3>${esc(state.team)}</h3><p>${COMP.name} 2026/27</p>${formDots(state.team)}</div>
       ${tr ? `<div class="tstats"><b>${tr.pos}º</b><small>${tr.pts} pts · ${tr.v}V ${tr.e}E ${tr.d}D</small></div>` : ''}</section>
     <h3>Próximos jogos do ${esc(state.team)}</h3>
     ${next.length ? `<div class="grid">${next.map(card).join('')}</div>` : '<div class="empty">Sem jogos futuros carregados.</div>'}
@@ -523,7 +533,7 @@ function renderClass() {
     </tbody></table></div></div>
     <ul class="legend"><li><i class="k-lib"></i>Oitavas de final (1º ao 8º)</li><li><i class="k-pre"></i>Playoffs (9º ao 24º)</li><li><i class="k-z4"></i>Eliminados (25º ao 36º)</li></ul>
     <p style="color:var(--mute);font-size:13px;margin:0 0 6px"><span class="fora">FORA</span> = o próximo jogo do time é fora de casa (o escudo é do adversário).</p>
-    <p style="color:var(--mute);font-size:13px;margin:0">Fase de liga: 36 times, 8 jogos cada. ${official ? 'Fonte: football-data.org.' : 'Tabela calculada pelos resultados dos jogos.'}</p>`;
+    <p style="color:var(--mute);font-size:13px;margin:0">Fase de liga: 36 times, ${LR} jogos cada. ${official ? 'Fonte: football-data.org.' : 'Tabela calculada pelos resultados dos jogos.'}</p>`;
 }
 
 const ptsOf = p => total(p.picks);
@@ -587,7 +597,7 @@ const visibleGroups = () => allGroups().filter(g => g.rows.some(r => r.id === st
 const groupRaw = code => { for (const p of Object.values(state.players)) if (p.groups?.[code]) return p.groups[code]; return ''; };
 const groupName = code => gParse(groupRaw(code)).name;
 const setGrp = c => { if (c && c !== state.grp) state.gfx = c; state.grp = c || ''; };
-const inviteText = c => `Entra no meu grupo privado "${groupName(c)}" no Champites! 🏆\nSenha do grupo: ${fmtCode(c)}\n${location.href.split('#')[0]}`;
+const inviteText = c => `Entra no meu grupo privado "${groupName(c)}" no Conpions! 🏆\nSenha do grupo: ${fmtCode(c)}\n${location.href.split('#')[0]}`;
 const groupErr = e => { console.error('grupo:', e);
   return e?.code === 'permission-denied' ? 'O banco recusou salvar o grupo: as regras do Firestore não liberam o campo "groups". Abra Firestore > Regras e inclua "groups" nos campos permitidos do jogador.'
     : e?.code ? cloudMsg(e) + ' (' + e.code + ')' : (e?.message || String(e)); };
@@ -842,7 +852,7 @@ function askFav() {   // quem já estava logado e nunca escolheu: pergunta o tim
   store.set('asked.' + state.me.id, 1); openFav();
 }
 /* ---------- chaveamento (mata-mata) ---------- */
-const need = r => r === 13 ? 1 : 2;   // jogos por confronto (a final é única)
+const need = r => r === FIN ? 1 : 2;   // jogos por confronto (a final é única)
 function ties(r) {
   const L = games().filter(g => g.round === r).sort((a, b) => a.when - b.when), m = new Map(), out = [], tbd = [];
   L.forEach(g => {
@@ -918,7 +928,7 @@ function renderChave() {
   if (!games().length) { box.innerHTML = state.loading ? skel() : '<div class="empty">Carregando jogos…</div>'; return; }
 
   const mode = state.chaveMode || 'chave';
-  const po = ties(9), r16 = ties(10), qf = ties(11), sf = ties(12), fin = ties(13);
+  const po = ties(PO), r16 = ties(R16), qf = ties(QF), sf = ties(SF), fin = ties(FIN);
   const split = (arr) => {
     const mid = Math.ceil(arr.length / 2);
     return [arr.slice(0, mid), arr.slice(mid)];
@@ -956,7 +966,7 @@ function renderChave() {
     body = `
     <p class="bk-format">9º ao 24º da fase de liga · <b>ida e volta</b> · 8 vencedores avançam às oitavas</p>
     <div class="bk-po-page">
-      <div class="bk-po-grid">${poSlots.map((t, i) => matchNode(t, 9, i, 'po')).join('')}</div>
+      <div class="bk-po-grid">${poSlots.map((t, i) => matchNode(t, PO, i, 'po')).join('')}</div>
     </div>
     <p class="bk-note">Os 8 melhores da liga já estão nas oitavas. Quem passar nos playoffs completa a chave de 16.</p>`;
   } else {
@@ -964,23 +974,23 @@ function renderChave() {
     <p class="bk-format">1º ao 8º <b>direto</b> · vencedores dos playoffs entram nas oitavas · 25º–36º eliminados</p>
     <div class="bk-tree">
       <div class="bk-side left">
-        ${halfCol(r16L, 10, 'L', 4)}
-        ${halfCol(qfL, 11, 'L', 2)}
-        ${halfCol(sfL, 12, 'L', 1)}
+        ${halfCol(r16L, R16, 'L', 4)}
+        ${halfCol(qfL, QF, 'L', 2)}
+        ${halfCol(sfL, SF, 'L', 1)}
       </div>
       <div class="bk-center">
         <svg class="bk-taca" viewBox="0 0 120 150" aria-hidden="true"><use href="#taca"/></svg>
-        <p class="bk-tlabel">UEFA<br>CHAMPIONS<br>LEAGUE</p>
+        <p class="bk-tlabel">${COMP.tree}</p>
       </div>
       <div class="bk-side right">
-        ${halfCol(sfR, 12, 'R', 1)}
-        ${halfCol(qfR, 11, 'R', 2)}
-        ${halfCol(r16R, 10, 'R', 4)}
+        ${halfCol(sfR, SF, 'R', 1)}
+        ${halfCol(qfR, QF, 'R', 2)}
+        ${halfCol(r16R, R16, 'R', 4)}
       </div>
     </div>
     <div class="bk-final">
       <h4>Final</h4>
-      ${finalTie ? matchNode(finalTie, 13, 0, 'F') : `<div class="bm empty"><div class="bm-pair">${nodeTeam('', '')}${nodeTeam('', '')}</div></div>`}
+      ${finalTie ? matchNode(finalTie, FIN, 0, 'F') : `<div class="bm empty"><div class="bm-pair">${nodeTeam('', '')}${nodeTeam('', '')}</div></div>`}
       <div class="bk-champ ${champ ? 'on' : ''}">
         ${champ ? nodeTeam(champ, champCrest, 'champ') : '<div class="bn empty champ"><div class="bn-ring"><span class="bn-q">🏆</span></div><span class="bn-n">Campeão</span></div>'}
       </div>
@@ -989,30 +999,30 @@ function renderChave() {
   }
 
   // ----- versão celular: lista por fase, igual à aba Jogos -----
-  const KO = [9, 10, 11, 12, 13];
-  const byR = { 9: po, 10: r16, 11: qf, 12: sf, 13: fin };
+  const KO = [PO, R16, QF, SF, FIN];
+  const byR = { [PO]: po, [R16]: r16, [QF]: qf, [SF]: sf, [FIN]: fin };
   if (!KO.includes(state.bkRound)) {
     const cur = KO.find(r => byR[r].some(t => t.tbd || !t.w));
-    state.bkRound = cur || 13;
+    state.bkRound = cur || FIN;
   }
   const br = state.bkRound, bl = byR[br];
   const lst = bl.length ? bl : [];
   const bkMob = `<div class="bk-mobile">
     <div class="bar">
-      <button class="nav" data-br="-1" ${br <= 9 ? 'disabled' : ''} aria-label="Fase anterior">‹</button>
+      <button class="nav" data-br="-1" ${br <= PO ? 'disabled' : ''} aria-label="Fase anterior">‹</button>
       <select id="bksel" aria-label="Escolher fase">${KO.map(n => `<option value="${n}" ${n === br ? 'selected' : ''}>${RN(n)}</option>`).join('')}</select>
-      <button class="nav" data-br="1" ${br >= 13 ? 'disabled' : ''} aria-label="Próxima fase">›</button>
+      <button class="nav" data-br="1" ${br >= FIN ? 'disabled' : ''} aria-label="Próxima fase">›</button>
     </div>
-    <p class="bnote">${br === 9 ? '9º ao 24º da fase de liga · ida e volta · 8 vencedores avançam às oitavas' : br === 13 ? 'Final em jogo único' : 'Confronto em ida e volta'}</p>
+    <p class="bnote">${br === PO ? '9º ao 24º da fase de liga · ida e volta · 8 vencedores avançam às oitavas' : br === FIN ? 'Final em jogo único' : 'Confronto em ida e volta'}</p>
     ${lst.length ? `<div class="grid">${lst.map((t, i) => tieCard(t, br, i)).join('')}</div>` : '<div class="empty">Confrontos ainda não definidos.</div>'}
-    ${br === 13 && champ ? `<div class="bk-mchamp"><svg viewBox="0 0 120 150" aria-hidden="true"><use href="#taca"/></svg><div><small>Campeão</small><b>${esc(champ)}</b></div></div>` : ''}
+    ${br === FIN && champ ? `<div class="bk-mchamp"><svg viewBox="0 0 120 150" aria-hidden="true"><use href="#taca"/></svg><div><small>Campeão</small><b>${esc(champ)}</b></div></div>` : ''}
   </div>`;
 
   box.innerHTML = `
   <div class="bk-poster bk-desk">
     <header class="bk-head">
       <span class="bk-star" aria-hidden="true">★</span>
-      <h2>CHAVEAMENTO<br><em>UEFA Champions League 2026/27</em></h2>
+      <h2>CHAVEAMENTO<br><em>${COMP.full} 2026/27</em></h2>
       <span class="bk-star" aria-hidden="true">★</span>
     </header>
     ${menu}
@@ -1245,7 +1255,7 @@ function hallCard(h) {
   const rows = (h.podium || []).map((p, i) => { const cur = state.players[p.id];
     return `<li class="hf-r hf-${i + 1}"><span class="hf-m">${['🥇', '🥈', '🥉'][i]}</span><span class="tn">${cur ? avatarOf(cur) : ''}<b>${esc(cur?.name || p.name)}</b></span><span class="hf-p">${esc(p.pts)} pts</span></li>`; }).join('');
   const dt = h.ts ? new Date(h.ts).toLocaleDateString('pt-BR') : '';
-  return `<article class="hf-card"><header><b>🏆 Champions League</b>${del}</header><ul>${rows}</ul><small>${h.n || 0} ${h.n === 1 ? 'jogador' : 'jogadores'}${dt ? ' · registrado em ' + dt : ''}</small></article>`;
+  return `<article class="hf-card"><header><b>🏆 ${h.league === 'uel' ? 'Europa League' : 'Champions League'}</b>${del}</header><ul>${rows}</ul><small>${h.n || 0} ${h.n === 1 ? 'jogador' : 'jogadores'}${dt ? ' · registrado em ' + dt : ''}</small></article>`;
 }
 function renderHall() {
   const H = state.adm.hall, box = $('#v-hall');
@@ -1290,7 +1300,7 @@ function renderAdmin() {
   const fin = gs.filter(g => g.done).length, all = gs.length && fin === gs.length;
   const players = Object.values(state.players).sort((a, b) => a.name.localeCompare(b.name, 'pt'));
   return `${A.err ? `<div class="panel" style="border-color:var(--bad)">⚠ ${esc(A.err)}</div>` : ''}
-  <div class="panel adm"><h3 class="adm-h">⚽ Jogos · Champions League${nOv ? ` <small>${nOv} ajuste${nOv > 1 ? 's' : ''} ativo${nOv > 1 ? 's' : ''}</small>` : ''}</h3>
+  <div class="panel adm"><h3 class="adm-h">⚽ Jogos · ${COMP.name}${nOv ? ` <small>${nOv} ajuste${nOv > 1 ? 's' : ''} ativo${nOv > 1 ? 's' : ''}</small>` : ''}</h3>
     <p class="uhint">Corrige o que a API errou, para todo mundo e na hora. <b>Encerrado</b> usa o placar digitado e já conta os pontos · <b>Remarcado</b> muda a data (serve para jogo adiado) · <b>Automático</b> volta a seguir a API.</p>
     <div class="bar" style="margin:10px 0"><button class="nav" data-adm="rd" data-d="-1" ${r <= 1 ? 'disabled' : ''} aria-label="Rodada anterior">‹</button>
       <select data-admround aria-label="Rodada">${Array.from({ length: ROUNDS }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === r ? 'selected' : ''}>${RN(n)}</option>`).join('')}</select>
@@ -1300,8 +1310,8 @@ function renderAdmin() {
     <p class="uhint">Quem esqueceu o PIN: toque em <b>Redefinir PIN</b>, passe o PIN temporário para a pessoa e ela será obrigada a criar um novo ao entrar.</p>
     ${A.last ? `<div class="adm-pin">PIN temporário de <b>${esc(A.last.name)}</b>: <strong>${esc(A.last.pin)}</strong> <button class="btn ghost" data-adm="copy">Copiar</button></div>` : ''}
     <ul class="adm-pl">${players.map(p => `<li><span class="tn">${avatarOf(p)}${esc(p.name)}${p.rec ? ' <small title="Tem palavra de recuperação">🔑</small>' : ''}</span><button class="btn ghost" data-adm="resetpin" data-id="${esc(p.id)}">Redefinir PIN</button></li>`).join('') || '<li class="uhint">Ninguém entrou ainda.</li>'}</ul></div>
-  <div class="panel adm"><h3 class="adm-h">🏛️ Fim de temporada · Champions League ${esc(seasonLbl(SEASON))}</h3>
-    <p class="uhint">${all ? '✅ Todos os jogos terminaram.' : `${fin} de ${gs.length} jogos encerrados.`} Registre o pódio quando a Champions acabar: ele vai para o Hall da Fama e fica guardado.</p>
+  <div class="panel adm"><h3 class="adm-h">🏛️ Fim de temporada · ${COMP.name} ${esc(seasonLbl(SEASON))}</h3>
+    <p class="uhint">${all ? '✅ Todos os jogos terminaram.' : `${fin} de ${gs.length} jogos encerrados.`} Registre o pódio quando a ${COMP.name} acabar: ele vai para o Hall da Fama e fica guardado.</p>
     ${top.length ? `<ol class="adm-pod">${top.map((x, i) => `<li>${['🥇', '🥈', '🥉'][i]} <b>${esc(x.name)}</b> <small>${x.pts} pts</small></li>`).join('')}</ol>` : '<p class="uhint">Ninguém pontuou ainda.</p>'}
     <div class="acts"><button class="btn" data-adm="close" ${top.length ? '' : 'disabled'}>${reg ? 'Atualizar pódio no Hall da Fama' : 'Registrar pódio no Hall da Fama'}</button></div>
     ${reg ? '<p class="uhint">Esta temporada já está registrada; registrar de novo substitui o pódio.</p>' : ''}
@@ -1341,9 +1351,9 @@ async function admAction(t) {
     }
     if (a === 'close') {
       const top = geralRows().filter(x => x.pts > 0).slice(0, 3); if (!top.length) throw new Error('Ninguém pontuou ainda.');
-      if (!confirm(`Registrar o pódio da Champions League ${seasonLbl(SEASON)} no Hall da Fama?\n\n` + top.map((x, i) => `${i + 1}º ${x.name} — ${x.pts} pts`).join('\n'))) return;
+      if (!confirm(`Registrar o pódio da ${COMP.name} ${seasonLbl(SEASON)} no Hall da Fama?\n\n` + top.map((x, i) => `${i + 1}º ${x.name} — ${x.pts} pts`).join('\n'))) return;
       t.disabled = true;
-      await cloud.admPut(ADM_HALL + SEASON, { season: SEASON, league: 'ucl', ts: Date.now(), n: Object.keys(state.players).length,
+      await cloud.admPut(ADM_HALL + SEASON, { season: SEASON, league: COMP.id, ts: Date.now(), n: Object.keys(state.players).length,
         podium: top.map(x => ({ id: x.id, name: x.name, pts: x.pts, ex: x.ex })) });
       toast('Pódio guardado no Hall da Fama 🏛️'); return render();
     }
@@ -1396,7 +1406,7 @@ function secPanel() {
       <div class="acts"><button type="button" class="btn" data-pin="rec">${rec ? 'Trocar palavra' : 'Salvar palavra'}</button></div><p id="recerr" class="lerr"></p></details></div>`;
 }
 function forgotPanel() {
-  const msg = encodeURIComponent('Oi! Esqueci meu PIN no Champites. Meu nome lá é: ');
+  const msg = encodeURIComponent('Oi! Esqueci meu PIN no Conpions. Meu nome lá é: ');
   return `<div class="panel"><h3 style="margin:0 0 4px">Esqueci o PIN</h3>
     <p class="uhint">Se você já cadastrou a <b>palavra de recuperação</b> no seu perfil, crie um PIN novo aqui.</p>
     <label for="fnm" style="margin-top:10px">Seu nome</label><input type="text" id="fnm" maxlength="20" value="${esc(state.forgotName || '')}" autocomplete="off">
@@ -1513,7 +1523,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.dataset.who !== undefined) { state.who = state.who === t.dataset.who ? '' : t.dataset.who; return render(); }
-  if (t.dataset.br) { state.bkRound = Math.min(13, Math.max(9, state.bkRound + +t.dataset.br)); play(t.dataset.br); return render(); }
+  if (t.dataset.br) { state.bkRound = Math.min(FIN, Math.max(PO, state.bkRound + +t.dataset.br)); play(t.dataset.br); return render(); }
   if (t.dataset.r) { state.round = Math.min(ROUNDS, Math.max(1, state.round + +t.dataset.r)); play(t.dataset.r); return render(); }
   if (t.dataset.team) { state.team = t.dataset.team; store.set('team', state.team); play(); return render(); }
   if (t.id === 'savetok') { state.token = $('#tok').value.trim(); store.set('token', state.token); return bootstrap(true); }
@@ -1590,3 +1600,18 @@ bootstrap();
 startCloud();
 startAdmin();
 syncMenu(state.view);
+
+
+/* ---------- competição (Champions / Europa League): textos, título e botões de troca ---------- */
+(function () {
+  const R = document.documentElement, h = COMP.id === 'uel' ? ['EUROPA', 'LEAGUE'] : ['CHAMPIONS', 'LEAGUE'];
+  document.title = 'Conpions · ' + COMP.name;
+  const brand = document.querySelector('.brand b'); if (brand) brand.textContent = COMP.short;
+  const ht = document.querySelector('#hero h2'); if (ht) ht.innerHTML = h[0] + '<em>' + h[1] + '</em>';
+  document.querySelectorAll('[data-comp]').forEach(b => b.classList.toggle('on', b.dataset.comp === COMP.id));
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-comp]'); if (!b || b.dataset.comp === COMP.id) return;
+    try { localStorage.setItem('ucl26.comp', JSON.stringify(b.dataset.comp)); } catch {}
+    const u = new URL(location.href); u.searchParams.delete('comp'); u.searchParams.delete('intro'); location.href = u.toString();   // recarrega já na outra competição
+  });
+})();
