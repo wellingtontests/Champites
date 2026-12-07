@@ -1955,3 +1955,7 @@ html.noscroll, body.noscroll { overflow: hidden; }
 .ustripe { position: absolute; left: clamp(18px, 3.4vw, 30px); right: clamp(18px, 3.4vw, 30px); bottom: 12px; height: 3px; display: flex; border-radius: 3px; overflow: hidden; }
 .ustripe b { flex: 1; } .ustripe b:nth-child(1) { background: var(--s1); } .ustripe b:nth-child(2) { background: var(--s2); } .ustripe b:nth-child(3) { background: var(--s3); }
 @media (max-width: 560px) { .uhero { grid-template-columns: minmax(0, 1fr) auto; text-align: left; } .uhero .uorb { order: 0; transform: none; margin: 0; } }
+
+/* menu de rodadas dos palpites (Ranking/Grupos) */
+.ap-bar { margin-top: 2px; }
+.ap-menu { max-height: min(62vh, 440px); overflow-y: auto; overscroll-behavior: contain; min-width: 250px; }
