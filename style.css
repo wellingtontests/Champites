@@ -1959,3 +1959,20 @@ html.noscroll, body.noscroll { overflow: hidden; }
 /* menu de rodadas dos palpites (Ranking/Grupos) */
 .ap-bar { margin-top: 2px; }
 .ap-menu { max-height: min(62vh, 440px); overflow-y: auto; overscroll-behavior: contain; min-width: 250px; }
+
+
+/* ===== placar ao vivo (igual PremierLiga): luz vermelha girando em volta da caixa enquanto o cursor está por cima ===== */
+@property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.score.real.liv { position: relative; cursor: default; }
+.score.real.liv::before {
+  content: ""; position: absolute; inset: -3px; border-radius: 17px; padding: 3px; pointer-events: none;
+  background: conic-gradient(from var(--ang), transparent 0 55%, #ff3b30 85%, #ffb3ac 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0; transition: opacity .2s; animation: livspin 1.4s linear infinite;
+}
+.score.real.liv:hover::before { opacity: 1; }
+@keyframes livspin { to { --ang: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .score.real.liv::before { animation: none; background: #ff3b30; } }
+.st.late { background: color-mix(in srgb, #f5a524 16%, transparent); color: #f5a524; }
+.gd-pill.late { color: #f5a524; border-color: #f5a524; }
