@@ -131,7 +131,7 @@ function norm(m) {
     done: m.status === 'FINISHED' && f.home != null, hs: f.home ?? null, as: f.away ?? null,
     live: ['IN_PLAY', 'PAUSED', 'LIVE', 'EXTRA_TIME', 'PENALTY_SHOOTOUT'].includes(m.status) && f.home != null, lst: m.status, lh: f.home ?? null, la: f.away ?? null, min: m.minute ?? null,   // placar parcial (não conta ponto até terminar)
     ph: m.score?.penalties?.home ?? null, pa: m.score?.penalties?.away ?? null,
-    goals: Array.isArray(m.goals) ? m.goals.filter(x => x.type !== 'OWN').map(x => x.scorer?.name).filter(Boolean) : null   // quem marcou (null = ainda sem dado)
+    goals: Array.isArray(m.goals) && !(m.goals.length === 0 && (f.home ?? 0) + (f.away ?? 0) > 0) ? m.goals.filter(x => x.type !== 'OWN').map(x => x.scorer?.name).filter(Boolean) : null   // quem marcou (null = ainda sem dado)
   };
 }
 const games = () => state.all.g;
@@ -159,6 +159,18 @@ const liveLbl = g => ({ PAUSED: 'Intervalo', EXTRA_TIME: 'Prorrogação', PENALT
 const currentRound = () => { const g = games().filter(x => !x.done && x.round);
   return g.length ? Math.min(...g.map(x => x.round)) : ROUNDS; };
 
+/* nunca deixa um jogo "andar para trás" (encerrado -> em andamento, ao vivo -> não começou): quando um dado velho
+   chega depois de um novo (cache, atraso do robô ou da API), mantém o que já se sabia */
+function semRegredir(velhos, novos) {
+  const old = new Map((velhos || []).map(g => [g.id, g]));
+  return novos.map(n => {
+    const o = old.get(n.id);
+    if (!o) return n;
+    if (o.done && !n.done) return o;
+    if (o.live && !n.live && !n.done) return o;
+    return n;
+  });
+}
 async function fetchGames() {
   let list = null;
   try { const r = await fetch('jogos.json?' + Date.now()); if (r.ok) list = (await r.json()).matches; } catch {}
@@ -172,7 +184,7 @@ async function fetchGames() {
     list = (await r.json()).matches;
   }
   if (!list) return false;
-  state.all = { ts: Date.now(), g: applyOvList(list.map(norm)) };
+  state.all = { ts: Date.now(), g: semRegredir((state.all?.g || store.get('games', {}).g || []).map(unov), applyOvList(list.map(norm))) };
   await fetchGoals(); store.set('games', state.all);
   await fetchTable();
   return true;
@@ -338,7 +350,7 @@ async function refreshLive() {
     const r = await fetch('jogos.json?' + Date.now()); if (!r.ok) return;
     const list = (await r.json()).matches; if (!Array.isArray(list)) return;
     const antes = sigJogos(), fim = games().filter(g => g.done).length, gols = {}; games().forEach(g => { gols[g.id] = g.goals; });
-    state.all = { ts: Date.now(), g: applyOvList(list.map(norm)) };
+    state.all = { ts: Date.now(), g: semRegredir(games().map(unov), applyOvList(list.map(norm))) };
     games().forEach(g => { if (g.goals == null && gols[g.id]) g.goals = gols[g.id]; });
     await fetchGoals();
     store.set('games', state.all);
@@ -395,9 +407,10 @@ function card(g, i = 0) {
   const locked = Date.now() >= g.when, p = myPicks()[g.id], dv = state.draft[g.id], pts = points(p, g), sb = bonus(g, myPicks()), pv = pts == null ? (sb || null) : pts * mult(g) + sb;
   const dec = g.done && g.hs !== g.as, hw = dec ? (g.hs > g.as ? 'w' : 'l') : '', aw = dec ? (g.hs > g.as ? 'l' : 'w') : '';
   const hr = new Date(g.when).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  const st = g.done ? '<span class="st">Encerrado</span>' : g.live ? `<span class="st live"><i class="dot"></i>${liveLbl(g)}${g.min && g.lst === 'IN_PLAY' ? ' · ' + g.min + "'" : ''}</span>` : locked ? '<span class="st live"><i class="dot"></i>Em andamento</span>' : '';
-  const lv = g.live ? `<div class="livesc"><small>${g.lst === 'PAUSED' ? 'Placar no intervalo' : 'Placar ao vivo'}</small><b>${g.lh}<i>×</i>${g.la}</b>${g.lst === 'PENALTY_SHOOTOUT' && g.ph != null ? `<small>pên. ${g.ph} × ${g.pa}</small>` : ''}</div>` : '';
+  const st = g.done ? '<span class="st">Encerrado</span>' : g.live ? `<span class="st live"><i class="dot"></i>${liveLbl(g)}${g.min && g.lst === 'IN_PLAY' ? ' · ' + g.min + "'" : ''}</span>` : locked ? ((Date.now() - g.when) / 60000 >= 5 && Date.now() - g.when < 4 * 3600e3 ? '<span class="st late" title="O horário já passou, mas ainda não chegou o placar. Pode ser atraso no jogo ou nos dados.">⏳ Em atraso</span>' : '<span class="st live"><i class="dot"></i>Em andamento</span>') : '';
+  const lv = g.live && g.lst === 'PENALTY_SHOOTOUT' && g.ph != null ? `<div class="livesc"><small>Pênaltis: ${g.ph} × ${g.pa}</small></div>` : '';   // placar ao vivo aparece no meio do card, no lugar dos palpites
   const mid = g.done ? `<div class="score real">${g.hs} <small>×</small> ${g.as}</div>`
+    : g.live ? `<div class="score real liv" title="${g.lst === 'PAUSED' ? 'Placar no intervalo' : 'Placar ao vivo'}">${g.lh} <small>×</small> ${g.la}</div>`
     : `<div class="score">
         <input type="number" inputmode="numeric" min="0" max="30" data-h="${g.id}" value="${dv ? dv[0] : p ? p[0] : ''}" ${locked ? 'disabled' : ''} aria-label="Gols ${esc(g.home)}">
         <span>×</span>
